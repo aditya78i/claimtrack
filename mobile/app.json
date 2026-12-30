@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "ClaimTrack",
+    "slug": "claimtrack",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "com.example.claimtrack",
+      "infoPlist": {
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": { "package": "com.example.claimtrack" },
+    "plugins": [
+      "expo-secure-store",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Select a receipt to submit an expense.",
+          "cameraPermission": "Photograph a receipt to submit an expense.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

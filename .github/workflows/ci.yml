@@ -1,0 +1,58 @@
+name: ClaimTrack checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: test_claimtrack
+          POSTGRES_PASSWORD: ephemeral-ci-test
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 4s --health-timeout 3s --health-retries 15
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: pip install -r backend/requirements-test.txt -c backend/constraints.txt playwright
+      - name: Run API, OCR and concurrent transaction tests
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://postgres:ephemeral-ci-test@localhost:5432/test_claimtrack
+        run: python -m pytest -q
+      - run: python scripts/setup.py
+      - name: Build and launch the Docker stack
+        run: docker compose up --build -d --wait
+      - run: python -m playwright install --with-deps chromium
+      - name: Exercise both roles
+        run: |
+          set -a
+          source .env
+          set +a
+          python scripts/smoke.py
+      - if: always()
+        run: docker compose down
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npx expo export --platform android --max-workers 2
+      - run: npx expo export --platform ios --max-workers 2 --output-dir dist/ios
